@@ -8,7 +8,6 @@
 
 AI-powered GitHub Pull Request reviewer using **FastAPI**, **React**, and **Groq LLaMA 3**.
 
-AI-powered GitHub PR reviewer — FastAPI + React + Groq LLaMA 3
 
 ## Stack
 
