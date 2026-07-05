@@ -1,4 +1,12 @@
-# ReviewAI 🤖
+
+# 🤖 ReviewAI
+
+![Python](https://img.shields.io/badge/Python-3.11-blue)
+![FastAPI](https://img.shields.io/badge/FastAPI-Backend-green)
+![React](https://img.shields.io/badge/React-Frontend-61DAFB)
+![License](https://img.shields.io/badge/License-MIT-yellow)
+
+AI-powered GitHub Pull Request reviewer using **FastAPI**, **React**, and **Groq LLaMA 3**.
 
 AI-powered GitHub PR reviewer — FastAPI + React + Groq LLaMA 3
 
