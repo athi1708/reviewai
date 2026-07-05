@@ -4,7 +4,9 @@ from contextlib import asynccontextmanager
 from db.database import init_db
 from routers import reviews, analytics, webhook
 from routers import settings as settings_router
-from config import Settings, settings
+from routers import notifications
+from routers import auth
+from config import settings
 
 
 @asynccontextmanager
@@ -32,6 +34,8 @@ app.include_router(reviews.router)
 app.include_router(analytics.router)
 app.include_router(webhook.router)
 app.include_router(settings_router.router)
+app.include_router(notifications.router)
+app.include_router(auth.router)
 
 
 @app.get("/")

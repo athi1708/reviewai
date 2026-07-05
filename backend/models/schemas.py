@@ -3,7 +3,6 @@ from datetime import datetime
 from typing import Optional
 
 
-# ── Repo ──────────────────────────────────────────────
 class RepoOut(BaseModel):
     id: int
     name: str
@@ -11,12 +10,10 @@ class RepoOut(BaseModel):
     branch: str
     health_score: int
     updated_at: datetime
-
     class Config:
         from_attributes = True
 
 
-# ── PR ────────────────────────────────────────────────
 class PROut(BaseModel):
     id: int
     pr_number: int
@@ -29,12 +26,10 @@ class PROut(BaseModel):
     created_at: datetime
     updated_at: datetime
     repo_name: Optional[str] = None
-
     class Config:
         from_attributes = True
 
 
-# ── Review ────────────────────────────────────────────
 class IssueOut(BaseModel):
     id: int
     issue_type: str
@@ -42,7 +37,6 @@ class IssueOut(BaseModel):
     message: str
     line_number: str
     suggestion: str
-
     class Config:
         from_attributes = True
 
@@ -55,7 +49,6 @@ class ReviewOut(BaseModel):
     confidence: int
     created_at: datetime
     issues: list[IssueOut] = []
-
     class Config:
         from_attributes = True
 
@@ -70,20 +63,18 @@ class PRDetailOut(BaseModel):
     lines_added: int
     lines_removed: int
     created_at: datetime
-    repo_name: str
+    repo_name: Optional[str] = None
     reviews: list[ReviewOut] = []
-
     class Config:
         from_attributes = True
 
 
-# ── Trigger ───────────────────────────────────────────
 class TriggerReviewIn(BaseModel):
-    repo: str          # e.g. "owner/repo-name"
+    repo: str
     pr_number: int
+    user_id: Optional[int] = None  # ← user who triggered
 
 
-# ── Analytics ─────────────────────────────────────────
 class AnalyticsSummary(BaseModel):
     total_prs: int
     total_reviews: int

@@ -1,11 +1,13 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from typing import Optional
 from models import Repository, PullRequest, Review, ReviewIssue, PRStatus, ReviewVerdict, IssueSeverity, IssueType
-from services.groq_reviewer import review_diff, review_pr_summary
+from services.groq_reviewer import review_diff
 from services.github_service import (
     get_pr_files, get_pr_details, get_repo_info,
     post_pr_comment, format_review_comment
 )
+from services.notification_service import create_review_notifications
 
 
 async def get_or_create_repo(db: AsyncSession, repo_full_name: str) -> Repository:
@@ -23,29 +25,21 @@ async def get_or_create_repo(db: AsyncSession, repo_full_name: str) -> Repositor
     return repo
 
 
-async def run_review(db: AsyncSession, repo_full_name: str, pr_number: int) -> dict:
-    """
-    Full pipeline:
-    1. Fetch PR details + files from GitHub
-    2. Run Groq review on each file
-    3. Save results to DB
-    4. Post comment to GitHub
-    5. Return summary
-    """
-    # Get or create repo
+async def run_review(db: AsyncSession, repo_full_name: str, pr_number: int, user_id: Optional[int] = None) -> dict:
     repo = await get_or_create_repo(db, repo_full_name)
-
-    # Fetch PR details
     pr_details = await get_pr_details(repo_full_name, pr_number)
 
-    # Check if PR already exists
-    result = await db.execute(
-        select(PullRequest).where(
-            PullRequest.repo_id == repo.id,
-            PullRequest.pr_number == pr_number
-        )
+    # Check if PR exists for this user
+    query = select(PullRequest).where(
+        PullRequest.repo_id == repo.id,
+        PullRequest.pr_number == pr_number
     )
+    if user_id:
+        query = query.where(PullRequest.user_id == user_id)
+
+    result = await db.execute(query)
     pr_obj = result.scalar_one_or_none()
+
     if not pr_obj:
         pr_obj = PullRequest(
             pr_number=pr_number,
@@ -53,6 +47,7 @@ async def run_review(db: AsyncSession, repo_full_name: str, pr_number: int) -> d
             author=pr_details["author"],
             author_avatar=pr_details.get("author_avatar", ""),
             repo_id=repo.id,
+            user_id=user_id,  # ← link PR to user
             status=PRStatus(pr_details["status"]) if pr_details["status"] in PRStatus.__members__ else PRStatus.open,
             lines_added=pr_details["lines_added"],
             lines_removed=pr_details["lines_removed"],
@@ -60,7 +55,6 @@ async def run_review(db: AsyncSession, repo_full_name: str, pr_number: int) -> d
         db.add(pr_obj)
         await db.flush()
 
-    # Fetch changed files
     files = await get_pr_files(repo_full_name, pr_number)
     if not files:
         return {"message": "No reviewable files found", "pr_id": pr_obj.id}
@@ -68,13 +62,10 @@ async def run_review(db: AsyncSession, repo_full_name: str, pr_number: int) -> d
     all_reviews = []
 
     for file in files:
-        # Run AI review
         result_data = await review_diff(file["filename"], file["patch"])
-
         verdict_str = result_data.get("verdict", "approved")
         verdict = ReviewVerdict(verdict_str) if verdict_str in ReviewVerdict.__members__ else ReviewVerdict.approved
 
-        # Save review
         review_obj = Review(
             pr_id=pr_obj.id,
             filename=file["filename"],
@@ -85,7 +76,6 @@ async def run_review(db: AsyncSession, repo_full_name: str, pr_number: int) -> d
         db.add(review_obj)
         await db.flush()
 
-        # Save issues
         for issue in result_data.get("issues", []):
             sev = issue.get("severity", "medium")
             itype = issue.get("type", "bug")
@@ -98,10 +88,8 @@ async def run_review(db: AsyncSession, repo_full_name: str, pr_number: int) -> d
                 suggestion=issue.get("suggestion", ""),
             ))
 
-        # Post comment to GitHub
         comment_body = format_review_comment(
-            file["filename"],
-            verdict_str,
+            file["filename"], verdict_str,
             result_data.get("issues", []),
             result_data.get("summary", ""),
         )
@@ -113,6 +101,13 @@ async def run_review(db: AsyncSession, repo_full_name: str, pr_number: int) -> d
             "summary": result_data.get("summary", ""),
             "issues": result_data.get("issues", []),
         })
+
+    # Create notifications linked to this user
+    await create_review_notifications(
+        db, repo=repo_full_name, pr_number=pr_number,
+        pr_title=pr_details["title"], all_reviews=all_reviews,
+        user_id=user_id,
+    )
 
     await db.commit()
 

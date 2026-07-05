@@ -72,7 +72,7 @@ function Select({ value, onChange, options }) {
   )
 }
 
-export default function SettingsPage() {
+export default function SettingsPage({ user }) {
   const [saved, setSaved] = useState(false)
 
   // AI Settings
@@ -93,8 +93,8 @@ export default function SettingsPage() {
   const [emailNotify, setEmailNotify] = useState(false)
 
   // Profile
-  const [name, setName] = useState('Alex Kim')
-  const [email, setEmail] = useState('alex@example.com')
+  const [name, setName] = useState(user?.name || '')
+  const [email, setEmail] = useState(user?.email || '')
 
   const handleSave = () => {
     setSaved(true)

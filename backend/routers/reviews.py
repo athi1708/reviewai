@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Header
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, desc
 from sqlalchemy.orm import selectinload
+from typing import Optional
 from db.database import get_db
 from models import PullRequest, Review, ReviewIssue, Repository
 from models.schemas import PROut, PRDetailOut, ReviewOut, TriggerReviewIn
@@ -14,26 +15,36 @@ router = APIRouter(prefix="/api/reviews", tags=["reviews"])
 async def list_prs(
     skip: int = 0,
     limit: int = 20,
+    user_id: Optional[int] = None,
     db: AsyncSession = Depends(get_db)
 ):
-    result = await db.execute(
+    query = (
         select(PullRequest)
         .options(selectinload(PullRequest.repository))
         .order_by(desc(PullRequest.updated_at))
         .offset(skip).limit(limit)
     )
+    # Filter by user_id if provided
+    if user_id:
+        query = query.where(PullRequest.user_id == user_id)
+
+    result = await db.execute(query)
     prs = result.scalars().all()
     out = []
     for pr in prs:
-        data = PROut.model_validate(pr)
+        data = PROut.model_validate(pr, from_attributes=True)
         data.repo_name = pr.repository.full_name if pr.repository else ""
         out.append(data)
     return out
 
 
 @router.get("/prs/{pr_id}", response_model=PRDetailOut)
-async def get_pr(pr_id: int, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(
+async def get_pr(
+    pr_id: int,
+    user_id: Optional[int] = None,
+    db: AsyncSession = Depends(get_db)
+):
+    query = (
         select(PullRequest)
         .options(
             selectinload(PullRequest.repository),
@@ -41,13 +52,18 @@ async def get_pr(pr_id: int, db: AsyncSession = Depends(get_db)):
         )
         .where(PullRequest.id == pr_id)
     )
+    # Only show PR if it belongs to this user
+    if user_id:
+        query = query.where(PullRequest.user_id == user_id)
+
+    result = await db.execute(query)
     pr = result.scalar_one_or_none()
     if not pr:
         raise HTTPException(status_code=404, detail="PR not found")
 
-    data = PRDetailOut.model_validate(pr)
+    data = PRDetailOut.model_validate(pr, from_attributes=True)
     data.repo_name = pr.repository.full_name if pr.repository else ""
-    data.reviews = [ReviewOut.model_validate(r) for r in pr.reviews]
+    data.reviews = [ReviewOut.model_validate(r, from_attributes=True) for r in pr.reviews]
     return data
 
 
@@ -57,8 +73,7 @@ async def trigger_review(
     background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db)
 ):
-    """Manually trigger an AI review for a PR."""
-    background_tasks.add_task(run_review, db, payload.repo, payload.pr_number)
+    background_tasks.add_task(run_review, db, payload.repo, payload.pr_number, payload.user_id)
     return {"message": f"Review triggered for PR #{payload.pr_number} in {payload.repo}"}
 
 
@@ -67,9 +82,8 @@ async def trigger_review_sync(
     payload: TriggerReviewIn,
     db: AsyncSession = Depends(get_db)
 ):
-    """Synchronously trigger a review and return results (useful for testing)."""
     try:
-        result = await run_review(db, payload.repo, payload.pr_number)
+        result = await run_review(db, payload.repo, payload.pr_number, payload.user_id)
         return result
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
