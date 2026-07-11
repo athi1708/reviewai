@@ -3,6 +3,7 @@ import { Zap, Mail, Lock, Eye, EyeOff, AlertCircle, Loader, User } from 'lucide-
 import axios from 'axios'
 
 const API = import.meta.env.VITE_API_URL || '/api'
+console.log("API =", API)
 
 export default function LoginPage({ onLogin }) {
   const [mode, setMode] = useState('login')
