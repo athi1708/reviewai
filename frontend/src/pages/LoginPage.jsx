@@ -2,8 +2,12 @@ import { useState } from 'react'
 import { Zap, Mail, Lock, Eye, EyeOff, AlertCircle, Loader, User } from 'lucide-react'
 import axios from 'axios'
 
-const API = import.meta.env.VITE_API_URL || '/api'
-console.log("API =", API)
+const API = import.meta.env.VITE_API_URL || "/api";
+
+console.log("VITE_API_URL =", import.meta.env.VITE_API_URL);
+console.log("API =", API);
+console.log("Register URL =", `${API}/auth/register`);
+console.log("Login URL =", `${API}/auth/login`);
 
 export default function LoginPage({ onLogin }) {
   const [mode, setMode] = useState('login')
