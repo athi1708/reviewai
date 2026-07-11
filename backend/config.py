@@ -7,7 +7,7 @@ class Settings(BaseSettings):
     github_webhook_secret: str = ""
     secret_key: str = "changeme"
     database_url: str = "sqlite+aiosqlite:///./reviewai.db"
-    frontend_url: str = "http://localhost:5173"
+    frontend_url: str = "https://reviewai-pi.vercel.app"
 
     class Config:
         env_file = ".env"
