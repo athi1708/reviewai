@@ -123,3 +123,7 @@ reviewai/
 │       └── lib/api.js
 └── .github/workflows/ci.yml
 ```
+## Output
+
+<img width="1918" height="867" alt="image" src="https://github.com/user-attachments/assets/605ef027-a849-4009-8b6c-e80faeee3cea" />
+
